@@ -109,6 +109,8 @@ class IdealClimaFancoil : public climate::Climate,
   // raw state
   bool power_ = false;
   int target_ = 22, current_ = 0;
+  bool current_known_ = false;  // true once DP3 (ambient temperature) has been received
+  bool state_published_ = false;
   uint8_t tmode_ = TM_COOL, tfan_ = TF_AUTO, fault_ = 0;
   std::string model_power_ = "1000";
   float limits_[LIMIT_COUNT] = {8, 40, 0, 40, 0, 40, 0, 40};
@@ -122,6 +124,7 @@ class IdealClimaFancoil : public climate::Climate,
   uint32_t pending_target_since_ = 0;
 
   uint32_t last_hb_ = 0;
+  uint32_t last_status_query_ = 0;
   uint8_t buf_[64];
   size_t len_ = 0;
 };
