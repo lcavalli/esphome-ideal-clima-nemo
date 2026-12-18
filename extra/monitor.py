@@ -13,7 +13,7 @@ import time
 PORT = "/dev/tty.usbserial-210"
 BAUD = 9600
 
-MODE = {0x00: "cool", 0x01: "heat", 0x02: "dehu", 0x03: "fan"}
+MODE = {0x00: "heat", 0x01: "cool", 0x02: "fan", 0x03: "dehu"}
 FAN  = {0x00: "superlow", 0x01: "low", 0x02: "medium", 0x03: "high", 0x04: "auto"}
 
 

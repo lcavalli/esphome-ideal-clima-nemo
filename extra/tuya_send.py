@@ -32,7 +32,7 @@ BAUD = 9600
 
 # DP
 DP_POWER, DP_TEMP, DP_CUR_TEMP, DP_MODE, DP_FAN, DP_FAULT = 1, 2, 3, 4, 5, 6
-MODE = {"cool": 0, "heat": 1, "dehu": 2, "fan": 3}
+MODE = {"heat": 0, "cool": 1, "fan": 2, "dehu": 3}
 FAN  = {"superlow": 0, "low": 1, "medium": 2, "high": 3, "auto": 4}
 MODE_R = {v: k for k, v in MODE.items()}
 FAN_R  = {v: k for k, v in FAN.items()}
