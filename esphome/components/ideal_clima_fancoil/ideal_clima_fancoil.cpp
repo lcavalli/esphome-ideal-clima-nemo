@@ -11,22 +11,8 @@ static const uint32_t HB_PERIOD = 1000;  // ms
 static const uint32_t TARGET_CONFIRM_TIMEOUT = 5000;  // ms
 static const uint32_t LIMITS_PREF_MAGIC = 0x1CFA1001;
 
-// level is an ESPHOME_LOG_LEVEL_* value.
-static void log_hex_(int level, const char *prefix, const uint8_t *data, size_t len) {
-  if (level > ESPHOME_LOG_LEVEL) return;  // level compiled out: skip the formatting as well
-  char hex[3 * 64 + 1];
-  size_t pos = 0;
-  size_t max_len = len > 64 ? 64 : len;
-  for (size_t i = 0; i < max_len && pos + 3 < sizeof(hex); i++) {
-    pos += snprintf(hex + pos, sizeof(hex) - pos, "%02X%s", data[i], i + 1 < max_len ? " " : "");
-  }
-  if (len > max_len && pos + 4 < sizeof(hex)) {
-    snprintf(hex + pos, sizeof(hex) - pos, "...");
-  }
-  // Not ESP-IDF's ESP_LOG_LEVEL: it expects IDF levels, and ESPHome's VERY_VERBOSE (7) has no
-  // IDF equivalent, so every frame was printed at INFO level.
-  esp_log_printf_(level, TAG, __LINE__, "%s len=%u: %s", prefix, (unsigned) len, hex);
-}
+// Longest frame logged as hex: the RX buffer size; longer data is truncated in the log.
+static const size_t LOG_HEX_MAX_BYTES = 64;
 
 // ---- ESPHome lifecycle -----------------------------------------------------
 
@@ -182,7 +168,8 @@ void IdealClimaFancoil::loop() {
         } else {
           ESP_LOGW(TAG, "RX checksum mismatch cmd=0x%02X len=%u expected=0x%02X got=0x%02X",
                    buf_[3], (unsigned) total, (uint8_t) (sum & 0xFF), buf_[total - 1]);
-          log_hex_(ESPHOME_LOG_LEVEL_WARN, "RX bad frame", buf_, total);
+          char hex[format_hex_pretty_size(LOG_HEX_MAX_BYTES)];
+          ESP_LOGW(TAG, "RX bad frame len=%u: %s", (unsigned) total, format_hex_pretty_to(hex, buf_, total));
         }
         len_ = 0;
       } else if (total > sizeof(buf_)) {
@@ -217,7 +204,7 @@ void IdealClimaFancoil::send_frame_(uint8_t ver, uint8_t cmd,
   }
   frame[6 + dlen] = (uint8_t) (sum & 0xFF);
 
-  log_hex_(ESPHOME_LOG_LEVEL_VERY_VERBOSE, "TX frame", frame, frame_len);
+  ESP_LOGVV_HEX(TAG, frame, frame_len, LOG_HEX_MAX_BYTES, "TX frame len=%u: %s", (unsigned) frame_len);
   this->write_array(frame, frame_len);
 }
 
@@ -294,10 +281,10 @@ void IdealClimaFancoil::set_fan_(uint8_t f) {
 void IdealClimaFancoil::handle_frame_(const uint8_t *f, size_t n) {
   if (f[3] == 0x00) {
     ESP_LOGVV(TAG, "RX heartbeat response");
-    log_hex_(ESPHOME_LOG_LEVEL_VERY_VERBOSE, "RX frame", f, n);
+    ESP_LOGVV_HEX(TAG, f, n, LOG_HEX_MAX_BYTES, "RX frame len=%u: %s", (unsigned) n);
   } else if (f[3] == 0x07) {
     if (this->debug_enabled_) ESP_LOGD(TAG, "RX status frame len=%u", (unsigned) n);
-    log_hex_(ESPHOME_LOG_LEVEL_VERY_VERBOSE, "RX frame", f, n);
+    ESP_LOGVV_HEX(TAG, f, n, LOG_HEX_MAX_BYTES, "RX frame len=%u: %s", (unsigned) n);
     parse_status_(f, n);
   }
   else if (f[3] == 0x01) {
@@ -360,7 +347,7 @@ void IdealClimaFancoil::parse_status_(const uint8_t *f, size_t n) {
 
     if (dp_changed) {
       changed = true;
-      log_hex_(ESPHOME_LOG_LEVEL_VERY_VERBOSE, "RX DP value", v, vlen);
+      ESP_LOGVV_HEX(TAG, v, vlen, LOG_HEX_MAX_BYTES, "RX DP value len=%u: %s", (unsigned) vlen);
       if (this->debug_enabled_) {
         ESP_LOGD(TAG, "RX DP%u type=0x%02X len=%u -> power=%d target=%dC ambient=%dC mode=%u fan=%u fault=%u",
                  dp, data[1], vlen, power_, target_, current_, tmode_, tfan_, fault_);
