@@ -12,7 +12,9 @@ static const uint32_t TARGET_CONFIRM_TIMEOUT = 5000;  // ms
 static const uint32_t LIMITS_PREF_MAGIC = 0x1CFA1001;
 static const char *const CUSTOM_FAN_MODES[] = {"superlow"};
 
+// level is an ESPHOME_LOG_LEVEL_* value.
 static void log_hex_(int level, const char *prefix, const uint8_t *data, size_t len) {
+  if (level > ESPHOME_LOG_LEVEL) return;  // level compiled out: skip the formatting as well
   char hex[3 * 64 + 1];
   size_t pos = 0;
   size_t max_len = len > 64 ? 64 : len;
@@ -22,7 +24,9 @@ static void log_hex_(int level, const char *prefix, const uint8_t *data, size_t 
   if (len > max_len && pos + 4 < sizeof(hex)) {
     snprintf(hex + pos, sizeof(hex) - pos, "...");
   }
-  ESP_LOG_LEVEL(level, TAG, "%s len=%u: %s", prefix, (unsigned) len, hex);
+  // Not ESP-IDF's ESP_LOG_LEVEL: it expects IDF levels, and ESPHome's VERY_VERBOSE (7) has no
+  // IDF equivalent, so every frame was printed at INFO level.
+  esp_log_printf_(level, TAG, __LINE__, "%s len=%u: %s", prefix, (unsigned) len, hex);
 }
 
 // ---- ESPHome lifecycle -----------------------------------------------------
