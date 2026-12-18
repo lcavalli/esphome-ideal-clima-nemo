@@ -1,6 +1,7 @@
 #include "ideal_clima_fancoil.h"
 #include "esphome/core/log.h"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace esphome {
@@ -8,6 +9,9 @@ namespace ideal_clima_fancoil {
 
 static const char *const TAG = "ideal_clima_fancoil";
 static const uint32_t HB_PERIOD = 1000;  // ms
+// The MCU sends DP3 (ambient temperature) on its own only after a cold boot, but it is part of
+// every full DP status dump: ask for one periodically to keep the ambient temperature fresh.
+static const uint32_t STATUS_QUERY_PERIOD = 60000;  // ms
 static const uint32_t TARGET_CONFIRM_TIMEOUT = 5000;  // ms
 static const uint32_t LIMITS_PREF_MAGIC = 0x1CFA1001;
 
@@ -130,6 +134,7 @@ void IdealClimaFancoil::do_handshake_() {
   if (this->debug_enabled_) ESP_LOGD(TAG, "Handshake TX: query DP status");
   send_frame_(0x00, 0x08, nullptr, 0);              // query DP status
   last_hb_ = millis();
+  last_status_query_ = last_hb_;
 }
 
 void IdealClimaFancoil::loop() {
@@ -138,6 +143,12 @@ void IdealClimaFancoil::loop() {
     ESP_LOGVV(TAG, "TX heartbeat");
     send_frame_(0x00, 0x00, nullptr, 0);
     last_hb_ = now;
+  }
+
+  if (now - last_status_query_ >= STATUS_QUERY_PERIOD) {
+    ESP_LOGV(TAG, "TX periodic DP status query");
+    send_frame_(0x00, 0x08, nullptr, 0);
+    last_status_query_ = now;
   }
 
   if (this->target_pending_ && now - this->pending_target_since_ >= TARGET_CONFIRM_TIMEOUT) {
@@ -309,6 +320,12 @@ void IdealClimaFancoil::parse_status_(const uint8_t *f, size_t n) {
   const uint8_t *data = f + 6;
   const uint8_t *end = f + n - 1;  // exclude checksum
   bool changed = false;
+  // The periodic query returns the full state every time: publish only when a value changed,
+  // on the first status, or when a set-point command is waiting for the fancoil's answer.
+  const bool force_publish = !this->state_published_ || this->target_pending_;
+  const bool old_power = power_, old_current_known = current_known_;
+  const int old_target = target_, old_current = current_;
+  const uint8_t old_tmode = tmode_, old_tfan = tfan_, old_fault = fault_;
 
   while (data + 4 <= end) {
     uint8_t dp = data[0];
@@ -334,8 +351,12 @@ void IdealClimaFancoil::parse_status_(const uint8_t *f, size_t n) {
         }
         break;
       case DP_CUR_TEMP:
-        if (vlen == 4) current_ = ((int)v[0]<<24)|((int)v[1]<<16)|((int)v[2]<<8)|v[3];
-        else dp_changed = false;
+        if (vlen == 4) {
+          current_ = ((int)v[0]<<24)|((int)v[1]<<16)|((int)v[2]<<8)|v[3];
+          current_known_ = true;
+        } else {
+          dp_changed = false;
+        }
         break;
       case DP_MODE:
         if (vlen >= 1) tmode_ = v[vlen - 1];
@@ -367,7 +388,15 @@ void IdealClimaFancoil::parse_status_(const uint8_t *f, size_t n) {
     data = v + vlen;
   }
 
-  if (changed) publish_from_state_();
+  if (!changed) return;
+  const bool state_changed = power_ != old_power || target_ != old_target || current_ != old_current ||
+                             current_known_ != old_current_known || tmode_ != old_tmode || tfan_ != old_tfan ||
+                             fault_ != old_fault;
+  if (state_changed || force_publish) {
+    publish_from_state_();
+  } else {
+    ESP_LOGV(TAG, "RX status unchanged, not publishing");
+  }
 }
 
 void IdealClimaFancoil::handle_target_confirmation_(int confirmed) {
@@ -402,7 +431,8 @@ void IdealClimaFancoil::publish_from_state_() {
     }
   }
   this->target_temperature = target_;
-  this->current_temperature = current_;
+  // Unknown until the first DP3: publish NaN ("unknown" in HA) rather than 0 C.
+  this->current_temperature = current_known_ ? (float) current_ : NAN;
 
   switch (tfan_) {
     case TF_SUPERLOW: this->set_custom_fan_mode_("superlow"); break;
@@ -418,6 +448,7 @@ void IdealClimaFancoil::publish_from_state_() {
              this->get_custom_fan_mode() != nullptr ? this->get_custom_fan_mode() : "none");
   }
   this->publish_state();
+  this->state_published_ = true;
 }
 
 // ---- commands from Home Assistant ------------------------------------------
