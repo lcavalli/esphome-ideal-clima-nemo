@@ -49,10 +49,10 @@ columns: **mode** (under `M`) and **fan speed** (under the fan icon).
 
 | Icon | Mode | Tuya value |
 |---|---|---|
-| ☀ sun rays | Heat | `heat` (1) |
-| ↻ recirculation | Fan only | `fan` (3) |
-| ❄ snowflake | Cool | `cool` (0) |
-| 💧 drop | Dehumidify | `dehu` (2) |
+| ☀ sun rays | Heat | `heat` (0) |
+| ↻ recirculation | Fan only | `fan` (2) |
+| ❄ snowflake | Cool | `cool` (1) |
+| 💧 drop | Dehumidify | `dehu` (3) |
 
 **Fan-speed column** (fan icon, DP5) — top to bottom:
 

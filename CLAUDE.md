@@ -290,7 +290,7 @@ Fallback if CN2 yields nothing:
 | 01 | bool | `01` | `00` / `01` | OFF / ON | power |
 | 02 | int 4 bytes | `02` | `00 00 00 14` | 20°C | setpoint |
 | 03 | int 4 bytes | `02` | `00 00 00 1A` | 26°C | **ambient temp (sensor)** — emitted only at cold boot |
-| 04 | enum 1 byte | `04` | `00` | mode cool | |
+| 04 | enum 1 byte | `04` | `00` | mode heat | see DP4 mapping below |
 | 05 | enum 1 byte | `04` | `04` | fan auto | |
 | 06 | bitmap | `05` | `03` / `00` | fault | **diagnostics** — emitted at cold boot |
 
@@ -305,10 +305,15 @@ Fallback if CN2 yields nothing:
 ### DP4 (mode) mapping confirmed
 | Byte | Tuya | Display icon |
 |---|---|---|
-| `00` | cool | Snowflake |
-| `01` | heat | Sun |
-| `02` | dehu | Recirculation |
-| `03` | fan | Fan only |
+| `00` | heat | Sun |
+| `01` | cool | Snowflake |
+| `02` | fan | Recirculation (fan only) |
+| `03` | dehu | Drop |
+
+**Correction (2026-12-18):** the first version of this table had cool/heat and dehu/fan swapped
+(`00` cool, `01` heat, `02` dehu, `03` fan). Setting each mode from Home Assistant and checking
+the unit's LEDs showed the mapping above. The original ESPHome component enum
+(`heat=0, cool=1, fan=2, dehu=3`) was already right.
 
 ### DP5 (fan speed) mapping — from first capture
 | Byte | Tuya |
@@ -387,7 +392,7 @@ Then a **heartbeat every ~1s** to stay online, and the `06` commands get applied
 ```
 Set temp 25°C:  55 AA 00 06 00 08 02 02 00 04 00 00 00 19 2E   (DP2 int)
 Power ON:       55 AA 00 06 00 05 01 01 00 01 01  <chk>          (DP1 bool)
-Mode cool:      55 AA 00 06 00 05 04 04 00 01 00  <chk>          (DP4 enum)
+Mode cool:      55 AA 00 06 00 05 04 04 00 01 01  <chk>          (DP4 enum, 01 = cool)
 Fan medium:     55 AA 00 06 00 05 05 04 00 01 02  <chk>          (DP5 enum)
 ```
 Confirmation: the MCU replies with a status report `07` containing the new DP value.

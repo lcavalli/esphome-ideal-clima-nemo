@@ -16,7 +16,8 @@
 
 #include <Arduino.h>
 
-enum TuyaMode { MODE_COOL = 0, MODE_HEAT = 1, MODE_DEHU = 2, MODE_FAN = 3 };
+// DP4 raw values, verified against the unit LEDs: 0 heat, 1 cool, 2 fan only, 3 dry.
+enum TuyaMode { MODE_HEAT = 0, MODE_COOL = 1, MODE_FAN = 2, MODE_DEHU = 3 };
 enum TuyaFan  { FAN_SUPERLOW = 0, FAN_LOW = 1, FAN_MEDIUM = 2, FAN_HIGH = 3, FAN_AUTO = 4 };
 
 class IdealClimaTuya {
