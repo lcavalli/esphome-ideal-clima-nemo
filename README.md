@@ -33,10 +33,10 @@ state and **full control** (power, temperature, mode, fan).
 | Fan | 5 | enum | superlow / low / medium / high / auto |
 | Fault | 6 | bitmap | diagnostics |
 
-> Note: the board emits **ambient temp (DP3)** and **fault (DP6)** on its own only at cold
-> boot (full state dump after a power-cycle), not on every change. They are also part of
-> the reply to a DP status query (`0x08`), so the ESPHome component sends one every 60 s
-> to keep `current_temperature` up to date (integer °C, from the unit's own sensor).
+> Note: the board emits **ambient temp (DP3)** and **fault (DP6)** only at cold boot
+> (full state dump after a power-cycle), not on every change. So `current_temperature`
+> may read 0 until the fancoil is unplugged/replugged — this is the hardware's behaviour,
+> not a bug.
 
 ### Display panel
 
