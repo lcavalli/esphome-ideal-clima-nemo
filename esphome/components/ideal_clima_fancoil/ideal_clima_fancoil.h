@@ -67,6 +67,7 @@ class IdealClimaFancoil : public climate::Climate,
                           public Component,
                           public uart::UARTDevice {
  public:
+  IdealClimaFancoil();
   void setup() override;
   void loop() override;
   void dump_config() override;
