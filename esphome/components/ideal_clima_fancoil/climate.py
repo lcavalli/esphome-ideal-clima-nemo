@@ -61,7 +61,11 @@ def limit_number_schema(name, initial_value):
         }
     )
 
-CONFIG_SCHEMA = (
+# The C++ code uses Climate::set_supported_custom_fan_modes_static() and
+# make_entity_preference<T>(version, in_flash), both introduced in 2026.11.0.
+MIN_ESPHOME_VERSION = (2026, 11, 0)
+
+CONFIG_SCHEMA = cv.All(
     climate.climate_schema(IdealClimaFancoil)
     .extend(cv.COMPONENT_SCHEMA)
     .extend(uart.UART_DEVICE_SCHEMA)
@@ -109,7 +113,15 @@ CONFIG_SCHEMA = (
                 default={"name": "Fan max temperature", CONF_INITIAL_VALUE: 40},
             ): limit_number_schema("Fan max temperature", 40),
         }
-    )
+    ),
+    cv.require_esphome_version(*MIN_ESPHOME_VERSION),
+)
+
+FINAL_VALIDATE_SCHEMA = uart.final_validate_device_schema(
+    "ideal_clima_fancoil",
+    baud_rate=9600,
+    require_rx=True,
+    require_tx=True,
 )
 
 

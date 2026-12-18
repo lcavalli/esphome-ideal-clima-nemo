@@ -10,6 +10,7 @@ static const char *const TAG = "ideal_clima_fancoil";
 static const uint32_t HB_PERIOD = 1000;  // ms
 static const uint32_t TARGET_CONFIRM_TIMEOUT = 5000;  // ms
 static const uint32_t LIMITS_PREF_MAGIC = 0x1CFA1001;
+static const char *const CUSTOM_FAN_MODES[] = {"superlow"};
 
 static void log_hex_(int level, const char *prefix, const uint8_t *data, size_t len) {
   char hex[3 * 64 + 1];
@@ -26,9 +27,14 @@ static void log_hex_(int level, const char *prefix, const uint8_t *data, size_t 
 
 // ---- ESPHome lifecycle -----------------------------------------------------
 
+IdealClimaFancoil::IdealClimaFancoil() {
+  // Custom fan modes are registered on the Climate entity (recent ESPHome), not on ClimateTraits.
+  this->set_supported_custom_fan_modes_static(CUSTOM_FAN_MODES, 1);
+}
+
 void IdealClimaFancoil::setup() {
-  this->limits_pref_ = global_preferences->make_preference<IdealClimaStoredLimits>(
-      this->get_preference_hash() ^ 0x61A71C5UL, true);
+  // Same storage key as the former get_preference_hash() ^ 0x61A71C5UL, so saved limits survive.
+  this->limits_pref_ = this->make_entity_preference<IdealClimaStoredLimits>(0x61A71C5UL, true);
   this->restore_limit_values_();
   publish_limit_numbers_();
 
@@ -38,7 +44,11 @@ void IdealClimaFancoil::setup() {
     this->debug_switch_->publish_state(this->debug_enabled_);
   }
 
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Setup: starting Tuya MCU handshake on fancoil UART");
+  if (this->debug_enabled_) {
+
+    ESP_LOGD(TAG, "Setup: starting Tuya MCU handshake on fancoil UART");
+
+  }
   do_handshake_();
 }
 
@@ -85,7 +95,9 @@ void IdealClimaFancoil::set_limit_value(uint8_t limit_id, float value) {
   }
 
   this->limits_[limit_id] = value;
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Limit %u set to %.0f C", limit_id, value);
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Limit %u set to %.0f C", limit_id, value);
+  }
   this->limit_numbers_[limit_id]->publish_state(value);
   this->save_limit_values_();
 }
@@ -113,21 +125,33 @@ void IdealClimaFancoil::publish_limit_numbers_() {
 }
 
 void IdealClimaFancoil::do_handshake_() {
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Handshake: heartbeat, product info, working mode, network status, DP query");
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Handshake TX: heartbeat");
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Handshake: heartbeat, product info, working mode, network status, DP query");
+  }
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Handshake TX: heartbeat");
+  }
   send_frame_(0x00, 0x00, nullptr, 0);              // heartbeat
   delay(50);
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Handshake TX: query product info");
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Handshake TX: query product info");
+  }
   send_frame_(0x00, 0x01, nullptr, 0);              // query product info
   delay(50);
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Handshake TX: query working mode");
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Handshake TX: query working mode");
+  }
   send_frame_(0x00, 0x02, nullptr, 0);              // query working mode
   delay(50);
   uint8_t net = 0x04;                               // network status = cloud
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Handshake TX: network status cloud");
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Handshake TX: network status cloud");
+  }
   send_frame_(0x00, 0x03, &net, 1);
   delay(50);
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Handshake TX: query DP status");
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Handshake TX: query DP status");
+  }
   send_frame_(0x00, 0x08, nullptr, 0);              // query DP status
   last_hb_ = millis();
 }
@@ -141,8 +165,8 @@ void IdealClimaFancoil::loop() {
   }
 
   if (this->target_pending_ && now - this->pending_target_since_ >= TARGET_CONFIRM_TIMEOUT) {
-    ESP_LOGW(TAG, "Target %d C not confirmed by fancoil after %ums; restoring %d C in HA",
-             this->pending_target_, TARGET_CONFIRM_TIMEOUT, this->confirmed_target_);
+    ESP_LOGW(TAG, "Target %d C not confirmed by fancoil after %lums; restoring %d C in HA",
+             this->pending_target_, (unsigned long) TARGET_CONFIRM_TIMEOUT, this->confirmed_target_);
     this->target_pending_ = false;
     this->restore_confirmed_target_();
   }
@@ -260,12 +284,16 @@ int IdealClimaFancoil::clamp_target_for_mode_(int c) const {
 }
 
 void IdealClimaFancoil::set_power_(bool on) {
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Command: set power %s", on ? "ON" : "OFF");
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Command: set power %s", on ? "ON" : "OFF");
+  }
   uint8_t d[5] = {DP_POWER, 0x01, 0x00, 0x01, (uint8_t)(on ? 1 : 0)};
   send_cmd06_(d, 5);
 }
 void IdealClimaFancoil::set_target_(int c) {
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Command: set target %d C and wait for fancoil confirmation", c);
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Command: set target %d C and wait for fancoil confirmation", c);
+  }
   this->target_pending_ = true;
   this->pending_target_ = c;
   this->pending_target_since_ = millis();
@@ -275,12 +303,16 @@ void IdealClimaFancoil::set_target_(int c) {
   send_cmd06_(d, 8);
 }
 void IdealClimaFancoil::set_mode_(uint8_t m) {
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Command: set mode raw=%u", m);
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Command: set mode raw=%u", m);
+  }
   uint8_t d[5] = {DP_MODE, 0x04, 0x00, 0x01, m};
   send_cmd06_(d, 5);
 }
 void IdealClimaFancoil::set_fan_(uint8_t f) {
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Command: set fan raw=%u", f);
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Command: set fan raw=%u", f);
+  }
   uint8_t d[5] = {DP_FAN, 0x04, 0x00, 0x01, f};
   send_cmd06_(d, 5);
 }
@@ -292,14 +324,20 @@ void IdealClimaFancoil::handle_frame_(const uint8_t *f, size_t n) {
     ESP_LOGVV(TAG, "RX heartbeat response");
     log_hex_(ESPHOME_LOG_LEVEL_VERY_VERBOSE, "RX frame", f, n);
   } else if (f[3] == 0x07) {
-    if (this->debug_enabled_) ESP_LOGD(TAG, "RX status frame len=%u", (unsigned) n);
+    if (this->debug_enabled_) {
+      ESP_LOGD(TAG, "RX status frame len=%u", (unsigned) n);
+    }
     log_hex_(ESPHOME_LOG_LEVEL_VERY_VERBOSE, "RX frame", f, n);
     parse_status_(f, n);
   }
   else if (f[3] == 0x01) {
-    if (this->debug_enabled_) ESP_LOGD(TAG, "RX product info response");
+    if (this->debug_enabled_) {
+      ESP_LOGD(TAG, "RX product info response");
+    }
   } else if (f[3] == 0x02) {
-    if (this->debug_enabled_) ESP_LOGD(TAG, "RX working mode response");
+    if (this->debug_enabled_) {
+      ESP_LOGD(TAG, "RX working mode response");
+    }
   } else if (this->debug_enabled_) {
     ESP_LOGD(TAG, "RX unhandled cmd=0x%02X", f[3]);
   }
@@ -375,7 +413,9 @@ void IdealClimaFancoil::handle_target_confirmation_(int confirmed) {
   if (!this->target_pending_) return;
 
   if (confirmed == this->pending_target_) {
-    if (this->debug_enabled_) ESP_LOGD(TAG, "Target %d C confirmed by fancoil", confirmed);
+    if (this->debug_enabled_) {
+      ESP_LOGD(TAG, "Target %d C confirmed by fancoil", confirmed);
+    }
   } else {
     ESP_LOGW(TAG, "Fancoil answered target %d C after request %d C; HA will follow fancoil",
              confirmed, this->pending_target_);
@@ -415,7 +455,7 @@ void IdealClimaFancoil::publish_from_state_() {
     ESP_LOGD(TAG, "Publish climate state: mode=%d target=%.1f current=%.1f fan=%s custom_fan=%s",
              this->mode, this->target_temperature, this->current_temperature,
              this->fan_mode.has_value() ? LOG_STR_ARG(climate::climate_fan_mode_to_string(*this->fan_mode)) : "none",
-             this->get_custom_fan_mode() != nullptr ? this->get_custom_fan_mode() : "none");
+             this->has_custom_fan_mode() ? this->get_custom_fan_mode().c_str() : "none");
   }
   this->publish_state();
 }
@@ -423,10 +463,14 @@ void IdealClimaFancoil::publish_from_state_() {
 // ---- commands from Home Assistant ------------------------------------------
 
 void IdealClimaFancoil::control(const climate::ClimateCall &call) {
-  if (this->debug_enabled_) ESP_LOGD(TAG, "Climate control call received");
+  if (this->debug_enabled_) {
+    ESP_LOGD(TAG, "Climate control call received");
+  }
   if (call.get_mode().has_value()) {
     climate::ClimateMode m = *call.get_mode();
-    if (this->debug_enabled_) ESP_LOGD(TAG, "Climate call mode=%s", LOG_STR_ARG(climate::climate_mode_to_string(m)));
+    if (this->debug_enabled_) {
+      ESP_LOGD(TAG, "Climate call mode=%s", LOG_STR_ARG(climate::climate_mode_to_string(m)));
+    }
     if (m == climate::CLIMATE_MODE_OFF) {
       set_power_(false);
     } else {
@@ -443,7 +487,9 @@ void IdealClimaFancoil::control(const climate::ClimateCall &call) {
 
   if (call.get_target_temperature().has_value()) {
     float target = *call.get_target_temperature();
-    if (this->debug_enabled_) ESP_LOGD(TAG, "Climate call target=%.1f", target);
+    if (this->debug_enabled_) {
+      ESP_LOGD(TAG, "Climate call target=%.1f", target);
+    }
     set_target_((int)lroundf(target));
   }
 
@@ -459,8 +505,11 @@ void IdealClimaFancoil::control(const climate::ClimateCall &call) {
       default: break;
     }
   } else if (call.has_custom_fan_mode()) {
-    if (this->debug_enabled_) ESP_LOGD(TAG, "Climate call custom fan=%s", call.get_custom_fan_mode());
-    if (strcmp(call.get_custom_fan_mode(), "superlow") == 0) set_fan_(TF_SUPERLOW);
+    StringRef custom_fan = call.get_custom_fan_mode();
+    if (this->debug_enabled_) {
+      ESP_LOGD(TAG, "Climate call custom fan=%.*s", (int) custom_fan.size(), custom_fan.c_str());
+    }
+    if (custom_fan == "superlow") set_fan_(TF_SUPERLOW);
   }
 }
 
@@ -480,7 +529,6 @@ climate::ClimateTraits IdealClimaFancoil::traits() {
       climate::CLIMATE_FAN_HIGH,
       climate::CLIMATE_FAN_AUTO,
   });
-  t.set_supported_custom_fan_modes({"superlow"});
   t.set_visual_min_temperature(8);
   t.set_visual_max_temperature(30);
   t.set_visual_temperature_step(1);
@@ -489,7 +537,6 @@ climate::ClimateTraits IdealClimaFancoil::traits() {
 
 void IdealClimaFancoil::dump_config() {
   ESP_LOGCONFIG(TAG, "Ideal Clima Nemo %s fancoil (Tuya MCU on UART)", this->model_power_.c_str());
-  this->check_uart_settings(9600);
 }
 
 }  // namespace ideal_clima_fancoil
